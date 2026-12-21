@@ -1,0 +1,23 @@
+{
+  "headers": {
+    "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123",
+    "x-api-key": "sk-proj-abcdefghijklmnopqrstuvwxyz0123456789"
+  },
+  "messages": [
+    {
+      "content": "You are a support assistant.",
+      "role": "system"
+    },
+    {
+      "content": "My email is sultan.test@example.com and my mobile is +966 55 123 4567. The card 4242 4242 4242 4242 was declined.",
+      "role": "user"
+    }
+  ],
+  "model": "gpt-example",
+  "temperature": 0.7,
+  "usage": {
+    "completion_tokens": 40,
+    "prompt_tokens": 120,
+    "total_tokens": 160
+  }
+}

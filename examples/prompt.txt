@@ -1,0 +1,5 @@
+Debug this request for me:
+
+api_key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz"
+Call the customer on 0551234567 or mail sultan.test@example.com.
+The failing card ends with the full number 4242-4242-4242-4242.

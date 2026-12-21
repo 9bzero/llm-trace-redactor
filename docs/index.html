@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Trace Redactor playground</title>
+<style>
+body{font-family:system-ui;max-width:860px;margin:40px auto;padding:0 20px;line-height:1.55;color:#17202a}
+textarea{width:100%;min-height:150px;padding:14px;border:1px solid #bbb;border-radius:12px;font:inherit;box-sizing:border-box}
+button{margin:14px 0;padding:10px 18px;border:0;border-radius:999px;background:#146c43;color:white;font:inherit;cursor:pointer}
+pre{white-space:pre-wrap;background:#f4f6f8;padding:16px;border-radius:12px;overflow:auto}
+a{color:#0b57d0}
+label{margin-inline-start:14px}
+</style>
+</head>
+<body>
+<h1>LLM Trace Redactor</h1>
+<p>Paste an LLM trace (JSON, JSONL, or text). Redaction runs locally in your
+browser — the trace is never sent anywhere. Reports contain counts and types
+only, never matched values. For sensitive traces, prefer the CLI locally.</p>
+<textarea id="input" dir="auto">{"model":"gpt-example","headers":{"Authorization":"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123"},"messages":[{"role":"user","content":"Mail sultan.test@example.com or call +966 55 123 4567 about card 4242 4242 4242 4242"}],"usage":{"prompt_tokens":120,"total_tokens":160}}</textarea>
+<br>
+<button id="run">Redact</button>
+<label><input type="checkbox" id="ips"> Also redact IP addresses</label>
+<h2>Redacted output</h2>
+<pre id="out">Loading…</pre>
+<h2>Report (counts and types only)</h2>
+<pre id="report"></pre>
+<p><a href="https://github.com/9bzero/llm-trace-redactor">Source, CLI, examples, and documentation</a></p>
+<script>setTimeout(()=>{const o=document.querySelector('#out');if(o&&o.textContent==='Loading…')o.textContent='Could not load the library from the CDN. Check your connection and reload, or run it locally from the repository.'},8000)</script>
+<script type="module">
+import { redactTrace } from 'https://cdn.jsdelivr.net/gh/9bzero/llm-trace-redactor@main/src/index.js';
+const input=document.querySelector('#input'), out=document.querySelector('#out'), report=document.querySelector('#report'), ips=document.querySelector('#ips');
+function run(){
+  try{
+    const result=redactTrace(input.value,{ips:ips.checked});
+    out.textContent=result.output;
+    report.textContent=JSON.stringify({format:result.format,report:result.report},null,2);
+  }catch(e){out.textContent=e.message;report.textContent='';}
+}
+document.querySelector('#run').addEventListener('click',run);
+ips.addEventListener('change',run);
+run();
+</script>
+</body>
+</html>

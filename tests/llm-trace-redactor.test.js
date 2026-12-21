@@ -1,0 +1,254 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  redactText, redactValue, redactTrace, scanText, scanValue, scanTrace,
+  luhnCheck, ibanCheck,
+} from '../src/index.js';
+
+// All secrets below are fabricated test fixtures, not real credentials.
+const OPENAI = 'sk-proj-abcdefghijklmnopqrstuvwxyz0123456789';
+const ANTHROPIC = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz';
+const GITHUB = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+const AWS = 'AKIAIOSFODNN7EXAMPLE';
+const GOOGLE = 'AIzaSyAabcdefghijklmnopqrstuvwxyz01234';
+const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123';
+
+test('redacts OpenAI-style keys', () => {
+  const { text, report } = redactText(`key is ${OPENAI} ok`);
+  assert.equal(text, 'key is [REDACTED:api-key] ok');
+  assert.deepEqual(report, { total: 1, clean: false, byType: { 'api-key': 1 } });
+});
+
+test('redacts Anthropic, GitHub, AWS, and Google keys', () => {
+  const { text, report } = redactText(`${ANTHROPIC} ${GITHUB} ${AWS} ${GOOGLE}`);
+  assert.equal(report.byType['api-key'], 4);
+  for (const secret of [ANTHROPIC, GITHUB, AWS, GOOGLE]) assert.ok(!text.includes(secret));
+});
+
+test('Bearer token is one redaction, even when it wraps a JWT', () => {
+  const { text, report } = redactText(`Authorization: Bearer ${JWT}`);
+  assert.equal(text, 'Authorization: Bearer [REDACTED:bearer-token]');
+  assert.deepEqual(report.byType, { 'bearer-token': 1 });
+});
+
+test('bare JWT is redacted as jwt', () => {
+  const { text, report } = redactText(`token=${JWT}`);
+  assert.ok(!text.includes(JWT));
+  assert.equal(report.byType.jwt, 1);
+});
+
+test('redacts emails', () => {
+  const { text, report } = redactText('mail sultan.test+tag@example.co.uk please');
+  assert.equal(text, 'mail [REDACTED:email] please');
+  assert.equal(report.byType.email, 1);
+});
+
+test('redacts Saudi mobile numbers in common forms', () => {
+  for (const phone of ['+966551234567', '+966 55 123 4567', '00966551234567', '0551234567', '055 123 4567']) {
+    const { text, report } = redactText(`call ${phone} now`);
+    assert.equal(text, 'call [REDACTED:phone] now', phone);
+    assert.equal(report.byType.phone, 1, phone);
+  }
+});
+
+test('redacts international phone numbers', () => {
+  const { text, report } = redactText('call +1 415 555 2671 or +442071838750');
+  assert.equal(report.byType.phone, 2);
+  assert.ok(!text.includes('415'));
+});
+
+test('redacts a valid IBAN (spaced or compact), leaves invalid ones', () => {
+  assert.equal(ibanCheck('SA0380000000608010167519'), true);
+  const spaced = redactText('iban SA03 8000 0000 6080 1016 7519 end');
+  assert.equal(spaced.text, 'iban [REDACTED:iban] end');
+  const compact = redactText('iban GB29NWBK60161331926819 end');
+  assert.equal(compact.report.byType.iban, 1);
+  const invalid = redactText('ref SA0380000000608010167518 end');
+  assert.equal(invalid.report.total, 0);
+  assert.ok(invalid.text.includes('SA0380000000608010167518'));
+});
+
+test('redacts Luhn-valid cards, leaves Luhn-invalid digit runs', () => {
+  assert.equal(luhnCheck('4242424242424242'), true);
+  assert.equal(luhnCheck('4242424242424241'), false);
+  const { text, report } = redactText('card 4242 4242 4242 4242 / 4242-4242-4242-4242');
+  assert.equal(report.byType['credit-card'], 2);
+  assert.ok(!text.includes('4242'));
+  const invalid = redactText('number 4242 4242 4242 4241 stays');
+  assert.equal(invalid.report.total, 0);
+});
+
+test('IP addresses are kept by default and redacted with ips:true', () => {
+  const input = 'from 192.168.1.10 and 2001:db8:85a3:8d3:1319:8a2e:370:7348';
+  assert.equal(redactText(input).report.total, 0);
+  const { text, report } = redactText(input, { ips: true });
+  assert.equal(report.byType['ip-address'], 2);
+  assert.ok(!text.includes('192.168'));
+  // Out-of-range octets are not IPs.
+  assert.equal(redactText('999.1.1.1', { ips: true }).report.total, 0);
+});
+
+test('URL credentials: password redacted, scheme/user/host preserved', () => {
+  const { text, report } = redactText('db postgres://app:hunter2pass@db.internal:5432/prod');
+  assert.equal(text, 'db postgres://app:[REDACTED:url-credentials]@db.internal:5432/prod');
+  assert.equal(report.byType['url-credentials'], 1);
+});
+
+test('secret assignments keep the key, redact only the value', () => {
+  const { text, report } = redactText('password = "hunter2pass" and api_key: abcdef123456');
+  assert.equal(text, 'password = "[REDACTED:secret-assignment]" and api_key: [REDACTED:secret-assignment]');
+  assert.equal(report.byType['secret-assignment'], 2);
+});
+
+test('placeholder values are not counted or re-redacted', () => {
+  const input = 'api_key = "your-api-key-here" password: [REDACTED:secret-assignment] token: ${TOKEN}';
+  const { text, report } = redactText(input);
+  assert.equal(text, input);
+  assert.equal(report.total, 0);
+});
+
+test('private key blocks are redacted whole', () => {
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\nabc123\n-----END RSA PRIVATE KEY-----';
+  const { text, report } = redactText(`before\n${pem}\nafter`);
+  assert.equal(text, 'before\n[REDACTED:private-key]\nafter');
+  assert.equal(report.byType['private-key'], 1);
+});
+
+test('report contains counts and types only, never values', () => {
+  const { report } = redactText(`${OPENAI} a@b.example.com +966551234567`);
+  const serialized = JSON.stringify(report);
+  for (const secret of [OPENAI, 'a@b.example.com', '966551234567']) {
+    assert.ok(!serialized.includes(secret));
+  }
+  assert.deepEqual(report.byType, { 'api-key': 1, email: 1, phone: 1 });
+  assert.equal(report.total, 3);
+});
+
+test('clean trace text is unchanged', () => {
+  const input = 'model gpt-x, prompt_tokens: 1234, date 2026-12-21, order 12345, temp 0.7';
+  const { text, report } = redactText(input);
+  assert.equal(text, input);
+  assert.deepEqual(report, { total: 0, clean: true, byType: {} });
+});
+
+test('redactValue preserves structure and usage fields, does not mutate input', () => {
+  const input = {
+    model: 'gpt-x',
+    messages: [{ role: 'user', content: `my key ${OPENAI}` }],
+    usage: { prompt_tokens: 120, completion_tokens: 40, total_tokens: 160, max_tokens: 512 },
+    temperature: 0.7,
+    stream: false,
+    note: null,
+  };
+  const { value, report } = redactValue(input);
+  assert.equal(value.messages[0].content, 'my key [REDACTED:api-key]');
+  assert.deepEqual(value.usage, input.usage);
+  assert.equal(value.temperature, 0.7);
+  assert.equal(value.stream, false);
+  assert.equal(value.note, null);
+  assert.deepEqual(Object.keys(value), Object.keys(input));
+  assert.ok(input.messages[0].content.includes(OPENAI), 'input untouched');
+  assert.equal(report.total, 1);
+});
+
+test('values under sensitive keys are redacted whole', () => {
+  const { value, report } = redactValue({
+    headers: { Authorization: 'Bearer abcdefghijklmnop', 'x-api-key': 'plainvalue123' },
+    password: 'hunter2',
+    credentials: { user: 'app', pass: 'x' },
+    token_count: 99,
+  });
+  assert.equal(value.headers.Authorization, 'Bearer [REDACTED:bearer-token]');
+  assert.equal(value.headers['x-api-key'], '[REDACTED:sensitive-field]');
+  assert.equal(value.password, '[REDACTED:sensitive-field]');
+  assert.equal(value.credentials, '[REDACTED:sensitive-field]');
+  assert.equal(value.token_count, 99);
+  assert.equal(report.byType['sensitive-field'], 3);
+});
+
+test('sensitiveKeys can be disabled or extended', () => {
+  const off = redactValue({ password: 'hunter2' }, { sensitiveKeys: false });
+  assert.equal(off.value.password, 'hunter2');
+  const extra = redactValue({ session_id: 'abc123' }, { sensitiveKeys: ['session_id'] });
+  assert.equal(extra.value.session_id, '[REDACTED:sensitive-field]');
+});
+
+test('types can be disabled individually', () => {
+  const { text, report } = redactText('a@b.example.com ' + OPENAI, { types: { email: false } });
+  assert.ok(text.includes('a@b.example.com'));
+  assert.deepEqual(report.byType, { 'api-key': 1 });
+});
+
+test('custom placeholder string and function', () => {
+  assert.equal(redactText(OPENAI, { placeholder: '***' }).text, '***');
+  assert.equal(
+    redactText('a@b.example.com', { placeholder: (t) => `<${t}>` }).text,
+    '<email>',
+  );
+});
+
+test('custom patterns run and are counted by their type', () => {
+  const { text, report } = redactText('ticket TICKET-12345 open', {
+    customPatterns: [{ type: 'ticket-id', pattern: /TICKET-\d+/ }],
+  });
+  assert.equal(text, 'ticket [REDACTED:ticket-id] open');
+  assert.equal(report.byType['ticket-id'], 1);
+  assert.throws(
+    () => redactText('x', { customPatterns: [{ type: 'bad', pattern: 'nope' }] }),
+    TypeError,
+  );
+});
+
+test('object keys containing PII are redacted without collisions', () => {
+  const { value } = redactValue({ 'a@b.example.com': 1, 'c@d.example.com': 2, keep: 3 });
+  assert.deepEqual(Object.keys(value), ['[REDACTED:email]', '[REDACTED:email]#2', 'keep']);
+});
+
+test('redactTrace auto-detects pretty JSON and preserves layout', () => {
+  const input = JSON.stringify({ a: OPENAI, usage: { total_tokens: 5 } }, null, 2) + '\n';
+  const { output, format, report, value } = redactTrace(input);
+  assert.equal(format, 'json');
+  assert.ok(output.endsWith('\n'));
+  assert.deepEqual(JSON.parse(output), value);
+  assert.equal(value.a, '[REDACTED:api-key]');
+  assert.equal(value.usage.total_tokens, 5);
+  assert.equal(report.total, 1);
+});
+
+test('redactTrace keeps minified JSON minified', () => {
+  const { output, format } = redactTrace(`{"a":"${OPENAI}"}`);
+  assert.equal(format, 'json');
+  assert.equal(output, '{"a":"[REDACTED:api-key]"}');
+});
+
+test('redactTrace auto-detects JSONL and redacts per line', () => {
+  const input = [
+    JSON.stringify({ role: 'user', content: 'mail a@b.example.com' }),
+    '',
+    JSON.stringify({ role: 'assistant', content: `key ${OPENAI}`, usage: { prompt_tokens: 3 } }),
+  ].join('\n') + '\n';
+  const { output, format, report, value } = redactTrace(input);
+  assert.equal(format, 'jsonl');
+  const lines = output.trimEnd().split('\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], '');
+  assert.equal(JSON.parse(lines[0]).content, 'mail [REDACTED:email]');
+  assert.equal(JSON.parse(lines[2]).usage.prompt_tokens, 3);
+  assert.equal(value.length, 2);
+  assert.equal(report.total, 2);
+});
+
+test('redactTrace falls back to text for malformed JSON instead of failing', () => {
+  const { output, format, report } = redactTrace(`{"broken": "${OPENAI}"`, { format: 'json' });
+  assert.equal(format, 'text');
+  assert.ok(!output.includes(OPENAI));
+  assert.equal(report.total, 1);
+  assert.throws(() => redactTrace('x', { format: 'yaml' }), TypeError);
+});
+
+test('scan helpers return reports only', () => {
+  assert.equal(scanText(OPENAI).total, 1);
+  assert.equal(scanValue({ k: OPENAI }).total, 1);
+  assert.equal(scanTrace(`{"k":"${OPENAI}"}`).total, 1);
+  assert.equal(scanText('all clean here').clean, true);
+});
