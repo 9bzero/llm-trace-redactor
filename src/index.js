@@ -7,6 +7,8 @@
 export const TYPES = [
   'private-key',
   'url-credentials',
+  'connection-string',
+  'url-query-secret',
   'bearer-token',
   'basic-auth',
   'jwt',
@@ -129,11 +131,75 @@ function detectors(options, placeholder, hit) {
     // scheme://user:password@host — keep scheme, user, and host.
     list.push((text) =>
       text.replace(
-        /\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@]+):([^\s/@]+)@/gi,
+        /\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@]*):([^\s/@]+)@/gi,
         (m, prefix, password) => {
           if (isPlaceholderValue(password)) return m;
           hit('url-credentials');
           return `${prefix}:${placeholder('url-credentials')}@`;
+        },
+      ));
+  }
+
+  if (enabled(options, 'connection-string')) {
+    // Semicolon-delimited key=value pairs (ADO.NET, Azure Storage/Service
+    // Bus, ODBC): Server=db;User Id=app;Password=…; and
+    // AccountName=x;AccountKey=…;EndpointSuffix=core.windows.net
+    // Only the sensitive pair's value is redacted; the rest of the string
+    // (server, database, user) stays readable for debugging. A pair counts
+    // as a connection-string pair when a semicolon precedes it or another
+    // pair follows it, so a lone `password = "…"` in code or config keeps
+    // its secret-assignment classification. Azure-style keys
+    // (AccountKey, SharedAccessKey/Signature, AccessKey) are specific
+    // enough to redact even standing alone.
+    const key = String.raw`(?:password|pwd|account[\s_-]?key|shared[\s_-]?access[\s_-]?(?:key|signature)|access[\s_-]?key|secret[\s_-]?key|client[\s_-]?secret|api[\s_-]?key|private[\s_-]?key)`;
+    const rewrite = (m, name, sep, raw) => {
+      const quote = raw.startsWith('"') || raw.startsWith("'") ? raw[0] : '';
+      const value = (quote ? raw.slice(1, -1) : raw).trim();
+      if (!value || isPlaceholderValue(value)) return m;
+      hit('connection-string');
+      return `${name}${sep}${quote}${placeholder('connection-string')}${quote}`;
+    };
+    list.push((text) => {
+      let out = text;
+      // Pair followed by another pair: the value may contain spaces
+      // (Password=my pass phrase;Database=…) because the semicolon bounds it.
+      out = out.replace(
+        new RegExp(String.raw`\b(${key})(\s*=\s*)("[^"]*"|'[^']*'|[^;\n"']+?)(?=\s*;\s*[A-Za-z][A-Za-z0-9 ]*=)`, 'gi'),
+        rewrite,
+      );
+      // Pair preceded by a semicolon (including the last pair): single
+      // token or quoted value, so trailing prose is never swallowed.
+      out = out.replace(
+        new RegExp(String.raw`(?<=;\s*)(${key})(\s*=\s*)("[^"]*"|'[^']*'|[^\s;"',}]+)`, 'gi'),
+        rewrite,
+      );
+      // Azure-style keys standing alone.
+      out = out.replace(
+        /\b(account[\s_-]?key|shared[\s_-]?access[\s_-]?(?:key|signature)|access[\s_-]?key)(\s*=\s*)("[^"]*"|'[^']*'|[^\s;"',}]+)/gi,
+        rewrite,
+      );
+      return out;
+    });
+  }
+
+  if (enabled(options, 'url-query-secret')) {
+    // Sensitive query/fragment parameters: signed URLs (X-Amz-Signature,
+    // sig), OAuth redirects (#access_token=…), and API calls carrying
+    // ?api_key=… / ?key=… / ?token=…. The value is bounded by &, #, or
+    // whitespace so neighbouring parameters (page=2, sort=name) survive —
+    // unlike a bare assignment match, which would swallow the rest of the
+    // query string. Parameter names are matched whole: ?monkey= and
+    // ?sort_key= are not secrets and are left alone.
+    const param = String.raw`(?:x-amz-signature|x-amz-security-token|x-goog-signature|sharedaccesssignature|sharedaccesskey|accountkey|api[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|id[-_]?token|session[-_]?token|client[-_]?secret|private[-_]?key|password|passwd|secret|signature|token|auth|pwd|sig|key)`;
+    list.push((text) =>
+      text.replace(
+        new RegExp(String.raw`([?&#]${param}=)([^&#\s"'<>\])}]+)`, 'gi'),
+        (m, prefix, value) => {
+          let decoded = value;
+          try { decoded = decodeURIComponent(value); } catch { /* keep raw */ }
+          if (isPlaceholderValue(decoded)) return m;
+          hit('url-query-secret');
+          return `${prefix}${placeholder('url-query-secret')}`;
         },
       ));
   }
@@ -176,9 +242,11 @@ function detectors(options, placeholder, hit) {
 
   if (enabled(options, 'secret-assignment')) {
     // api_key = "…", "password": "…", token: … — value only, key preserved.
+    // The value stops at ; and & so a placeholder inside a connection
+    // string or query string is never swallowed with its neighbours.
     list.push((text) =>
       text.replace(
-        /\b(api[_-]?key|apikey|client[_-]?secret|secret|password|passwd|pwd|access[_-]?token|refresh[_-]?token|auth[_-]?token)\b(["']?\s*[:=]\s*)(["']?)([^\s"',}\]]{4,})\3/gi,
+        /\b(api[_-]?key|apikey|client[_-]?secret|secret|password|passwd|pwd|access[_-]?token|refresh[_-]?token|auth[_-]?token)\b(["']?\s*[:=]\s*)(["']?)([^\s"',}\];&]{4,})\3/gi,
         (m, key, sep, quote, value) => {
           if (isPlaceholderValue(value)) return m;
           hit('secret-assignment');

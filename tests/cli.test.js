@@ -79,3 +79,19 @@ test('CLI --help and --version', () => {
   assert.match(help.stdout, /--check/);
   assert.match(run(['--version']).stdout, /^\d+\.\d+\.\d+\n$/);
 });
+
+test('CLI redacts connection strings and URL query secrets, --check gates on them', () => {
+  const input = 'db Server=db.internal;User Id=app;Password=hunter2pass;Database=prod '
+    + 'via https://api.example.com/v1?page=2&api_key=secretvalue123&sort=name\n';
+  const r = run([], input);
+  assert.equal(r.status, 0);
+  assert.ok(r.stdout.includes('Password=[REDACTED:connection-string];Database=prod'));
+  assert.ok(r.stdout.includes('api_key=[REDACTED:url-query-secret]&sort=name'));
+  assert.ok(!r.stdout.includes('hunter2pass') && !r.stdout.includes('secretvalue123'));
+  assert.match(r.stderr, /connection-string×1/);
+  assert.match(r.stderr, /url-query-secret×1/);
+  const check = run(['--check'], 'https://example.com/dl?sig=abc123&se=2026-12-31');
+  assert.equal(check.status, 1);
+  assert.match(check.stdout, /url-query-secret×1/);
+  assert.ok(!check.stdout.includes('abc123'));
+});

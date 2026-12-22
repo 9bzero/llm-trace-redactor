@@ -18,7 +18,7 @@ label{margin-inline-start:14px}
 <p>Paste an LLM trace (JSON, JSONL, or text). Redaction runs locally in your
 browser — the trace is never sent anywhere. Reports contain counts and types
 only, never matched values. For sensitive traces, prefer the CLI locally.</p>
-<textarea id="input" dir="auto">{"model":"gpt-example","headers":{"Authorization":"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123"},"messages":[{"role":"user","content":"Mail sultan.test@example.com or call +966 55 123 4567 about card 4242 4242 4242 4242"}],"usage":{"prompt_tokens":120,"total_tokens":160}}</textarea>
+<textarea id="input" dir="auto">{"model":"gpt-example","headers":{"Authorization":"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123"},"messages":[{"role":"user","content":"Mail sultan.test@example.com or call +966 55 123 4567 about card 4242 4242 4242 4242; db Server=db.internal;User Id=app;Password=hunter2pass;Database=prod; callback https://api.example.com/hook?page=2&api_key=secretvalue123&sort=name"}],"usage":{"prompt_tokens":120,"total_tokens":160}}</textarea>
 <br>
 <button id="run">Redact</button>
 <label><input type="checkbox" id="ips"> Also redact IP addresses</label>

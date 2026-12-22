@@ -252,3 +252,92 @@ test('scan helpers return reports only', () => {
   assert.equal(scanTrace(`{"k":"${OPENAI}"}`).total, 1);
   assert.equal(scanText('all clean here').clean, true);
 });
+
+test('connection strings: only the sensitive pair value is redacted', () => {
+  const { text, report } = redactText(
+    'Server=db.internal;Database=prod;User Id=app;Password=hunter2pass;Encrypt=true');
+  assert.equal(text,
+    'Server=db.internal;Database=prod;User Id=app;Password=[REDACTED:connection-string];Encrypt=true');
+  assert.deepEqual(report.byType, { 'connection-string': 1 });
+});
+
+test('Azure connection strings: AccountKey and SharedAccessKey are redacted', () => {
+  const storage = redactText(
+    'DefaultEndpointsProtocol=https;AccountName=store;AccountKey=abcDEF123+/xyz==;EndpointSuffix=core.windows.net');
+  assert.equal(storage.text,
+    'DefaultEndpointsProtocol=https;AccountName=store;AccountKey=[REDACTED:connection-string];EndpointSuffix=core.windows.net');
+  const bus = redactText(
+    'Endpoint=sb://ns.servicebus.windows.net/;SharedAccessKeyName=Root;SharedAccessKey=abc123=');
+  assert.equal(bus.text,
+    'Endpoint=sb://ns.servicebus.windows.net/;SharedAccessKeyName=Root;SharedAccessKey=[REDACTED:connection-string]');
+  // Azure-style keys are specific enough to redact standing alone.
+  assert.equal(redactText('AccountKey=standalone123==').text, 'AccountKey=[REDACTED:connection-string]');
+  // A SharedAccessSignature value contains &sig=…; it is one redaction.
+  const sas = redactText('Endpoint=sb://ns.example.net/;SharedAccessSignature=sr=ns&sig=abc123&se=123');
+  assert.equal(sas.text, 'Endpoint=sb://ns.example.net/;SharedAccessSignature=[REDACTED:connection-string]');
+  assert.deepEqual(sas.report.byType, { 'connection-string': 1 });
+});
+
+test('connection-string values may be quoted or contain spaces before the next pair', () => {
+  assert.equal(
+    redactText('Server=db;Password=my pass phrase;Database=prod').text,
+    'Server=db;Password=[REDACTED:connection-string];Database=prod');
+  assert.equal(
+    redactText('Server=db;Pwd="quoted pass";Database=prod').text,
+    'Server=db;Pwd="[REDACTED:connection-string]";Database=prod');
+  // Sensitive pair first, and as the last pair.
+  assert.equal(redactText('Password=firstpair;Server=db').text,
+    'Password=[REDACTED:connection-string];Server=db');
+  assert.equal(redactText('Server=db;Password=lastpair').text,
+    'Server=db;Password=[REDACTED:connection-string]');
+  // Already-redacted and placeholder values are left alone, not counted.
+  const done = 'Server=db;Password=[REDACTED:connection-string];Database=prod';
+  assert.equal(redactText(done).report.total, 0);
+  assert.equal(redactText('Server=db;Password=changeme;Database=prod').report.total, 0);
+});
+
+test('a lone assignment is still secret-assignment, not connection-string', () => {
+  const { report } = redactText('password = "hunter2pass" and api_key: abcdef123456');
+  assert.deepEqual(report.byType, { 'secret-assignment': 2 });
+});
+
+test('URL query secrets are redacted without swallowing neighbouring parameters', () => {
+  const { text, report } = redactText(
+    'GET https://api.example.com/v1/items?page=2&api_key=secretvalue123&sort=name HTTP/1.1');
+  assert.equal(text,
+    'GET https://api.example.com/v1/items?page=2&api_key=[REDACTED:url-query-secret]&sort=name HTTP/1.1');
+  assert.deepEqual(report.byType, { 'url-query-secret': 1 });
+});
+
+test('signed URLs and OAuth fragment tokens are redacted', () => {
+  const signed = redactText(
+    'https://bucket.s3.amazonaws.com/file.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abcdef0123456789&X-Amz-Expires=3600');
+  assert.equal(signed.text,
+    'https://bucket.s3.amazonaws.com/file.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=[REDACTED:url-query-secret]&X-Amz-Expires=3600');
+  const fragment = redactText(
+    'https://app.example.com/callback#access_token=tok123456&token_type=Bearer&expires_in=3600');
+  assert.equal(fragment.text,
+    'https://app.example.com/callback#access_token=[REDACTED:url-query-secret]&token_type=Bearer&expires_in=3600');
+  const azure = redactText('https://example.com/dl?sig=abc123&se=2026-12-31&sp=r');
+  assert.equal(azure.text, 'https://example.com/dl?sig=[REDACTED:url-query-secret]&se=2026-12-31&sp=r');
+});
+
+test('benign query parameters and placeholder values survive', () => {
+  const benign = 'https://example.com/search?monkey=banana&sort_key=name&page=2';
+  assert.equal(redactText(benign).text, benign);
+  assert.equal(redactText(benign).report.total, 0);
+  const placeholders = 'https://example.com/?api_key=your-api-key&token=${TOKEN}';
+  assert.equal(redactText(placeholders).text, placeholders);
+  assert.equal(redactText(placeholders).report.total, 0);
+});
+
+test('new types can be disabled individually; empty-user URL credentials redact', () => {
+  const off = redactText('https://example.com/?token=abc123456', { types: { 'url-query-secret': false } });
+  assert.ok(off.text.includes('abc123456'));
+  const offConn = redactText('Server=db;Password=hunter2pass;Database=prod',
+    { types: { 'connection-string': false } });
+  assert.equal(offConn.report.byType['connection-string'], undefined);
+  const redis = redactText('redis://:hunter2pass@cache.internal:6379/0');
+  assert.equal(redis.text, 'redis://:[REDACTED:url-credentials]@cache.internal:6379/0');
+  assert.deepEqual(redis.report.byType, { 'url-credentials': 1 });
+});

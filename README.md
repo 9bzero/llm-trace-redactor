@@ -30,10 +30,11 @@ $ node src/cli.js examples/trace.jsonl --ips
 {"ts":"2026-12-21T10:00:00Z","role":"user","content":"Refund to IBAN [REDACTED:iban] please"}
 {"ts":"2026-12-21T10:00:04Z","role":"assistant","content":"Done. Confirmation sent to [REDACTED:email].","usage":{"prompt_tokens":80,"completion_tokens":12,"total_tokens":92}}
 {"ts":"2026-12-21T10:00:09Z","role":"tool","content":"db postgres://app:[REDACTED:url-credentials]@db.internal:5432/prod unreachable from [REDACTED:ip-address]"}
+{"ts":"2026-12-21T10:00:12Z","role":"tool","content":"retry Server=db.internal;User Id=app;Password=[REDACTED:connection-string];Database=prod via https://api.example.com/v1?page=2&api_key=[REDACTED:url-query-secret]&sort=name"}
 ```
 
 The redacted trace goes to stdout; the summary
-(`4 redaction(s) [email×1, iban×1, ip-address×1, url-credentials×1] (jsonl)`)
+(`6 redaction(s) [connection-string×1, email×1, iban×1, ip-address×1, url-credentials×1, url-query-secret×1] (jsonl)`)
 goes to stderr, so piping stays clean. All values in `examples/` are
 fabricated fixtures, not real credentials.
 
@@ -42,7 +43,9 @@ fabricated fixtures, not real credentials.
 | Type | Matches |
 |---|---|
 | `private-key` | PEM private-key blocks, whole |
-| `url-credentials` | Password in `scheme://user:password@host` (scheme/user/host kept) |
+| `url-credentials` | Password in `scheme://user:password@host` (scheme/user/host kept; empty user as in `redis://:password@host` included) |
+| `connection-string` | Sensitive pairs in semicolon-delimited connection strings — `Server=db;User Id=app;Password=…;Database=prod`, Azure `AccountKey=…` / `SharedAccessKey=…` / `SharedAccessSignature=…` — only the sensitive value is redacted, server/database/user stay readable; quoted values and values with spaces are handled, placeholders are left alone |
+| `url-query-secret` | Sensitive URL query/fragment parameters — `?api_key=…`, `?key=…`, `?token=…`, signed URLs (`X-Amz-Signature`, `X-Goog-Signature`, `sig`), OAuth redirects (`#access_token=…`) — bounded by `&`/`#` so neighbouring parameters survive; benign names (`monkey`, `sort_key`) and placeholders (`your-api-key`, `${TOKEN}`) are left alone |
 | `bearer-token` | `Bearer …` (including a JWT inside it — one redaction) |
 | `basic-auth` | `Basic …` credentials |
 | `jwt` | `eyJ….….…` JSON Web Tokens |
@@ -119,6 +122,13 @@ CLI/library locally.
   an unknown format, split across fields, or encoded (base64 chunks,
   reversed, …) can pass through. Review before sharing anything sensitive,
   and rotate any credential that may already have leaked.
+- Connection-string detection keys on semicolon-delimited pairs (plus
+  Azure-style key names standing alone); a secret under an unlisted pair
+  name, or in a space-delimited DSN (`host=db password=…` — the
+  `secret-assignment` detector still catches that one), may need a
+  `customPatterns` entry. Query-secret detection is a curated parameter
+  list, not every parameter: `?session=…` or a vendor-specific name is
+  only covered if listed.
 - Names, addresses, and free-text identifiers are not detected — there is
   no NER model here, by design (zero dependencies, local-first).
 - JSON whitespace is normalized (pretty stays pretty, minified stays

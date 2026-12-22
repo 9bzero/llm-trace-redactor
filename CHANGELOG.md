@@ -6,6 +6,29 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `connection-string` detector: sensitive pairs in semicolon-delimited
+  connection strings (ADO.NET `Server=…;Password=…;Database=…`, Azure
+  Storage/Service Bus `AccountKey`/`SharedAccessKey`/
+  `SharedAccessSignature`) are redacted value-only, so server, database,
+  and user stay readable for debugging. Quoted values and values
+  containing spaces are handled; placeholder values are left alone and
+  not counted; a lone `password = "…"` assignment keeps its
+  `secret-assignment` classification.
+- `url-query-secret` detector: sensitive URL query/fragment parameters
+  (`api_key`, `key`, `token`, `client_secret`, signed-URL parameters
+  such as `X-Amz-Signature`/`X-Goog-Signature`/`sig`, OAuth
+  `#access_token=…`) are redacted with the value bounded by `&`/`#`, so
+  neighbouring parameters survive instead of being swallowed. Benign
+  parameter names (`monkey`, `sort_key`) and placeholder values are
+  left alone. Both new types can be toggled via `types`, and the
+  playground/example trace now exercise them.
+- `url-credentials` now also matches an empty user
+  (`redis://:password@host`), and `secret-assignment` values stop at
+  `;`/`&` so a placeholder inside a connection or query string is
+  never swallowed with its neighbours.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

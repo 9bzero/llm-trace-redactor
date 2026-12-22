@@ -1,6 +1,8 @@
 export type RedactionType =
   | 'private-key'
   | 'url-credentials'
+  | 'connection-string'
+  | 'url-query-secret'
   | 'bearer-token'
   | 'basic-auth'
   | 'jwt'
