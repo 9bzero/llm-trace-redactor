@@ -6,6 +6,24 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `saudi-id` detector: Saudi national IDs and iqamas (10 digits,
+  first digit 1/2, Luhn checksum; Arabic-Indic digits accepted),
+  exported as `saudiIdCheck`. Checksum-invalid look-alikes survive;
+  disable with `types: { 'saudi-id': false }`.
+- Consistent placeholders: `consistentPlaceholders: true` (CLI
+  `--consistent`) numbers placeholders per distinct value
+  (`[REDACTED:email:1]`, `[REDACTED:email:2]`), so repeated values
+  stay distinguishable in a shared trace. Reports still carry counts
+  and types only.
+- Published benchmark: 106 labeled cases in `benchmark/`
+  (fabricated positives plus near-misses that must stay clean),
+  reproducible with `node benchmark/run.mjs`. Playground now loads a
+  synced local copy of the library instead of the CDN.
+
 ### Added
 
 - `connection-string` detector: sensitive pairs in semicolon-delimited

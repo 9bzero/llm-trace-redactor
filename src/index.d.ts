@@ -12,6 +12,7 @@ export type RedactionType =
   | 'email'
   | 'iban'
   | 'credit-card'
+  | 'saudi-id'
   | 'phone'
   | 'ip-address'
   | (string & {});
@@ -37,6 +38,8 @@ export interface RedactOptions {
   types?: Partial<Record<RedactionType, boolean>>;
   /** Also redact IP addresses. Default: false. */
   ips?: boolean;
+  /** Number default placeholders per distinct value (`[REDACTED:email:1]`), same value → same placeholder within one call. Default: false. */
+  consistentPlaceholders?: boolean;
   /**
    * Redact values under sensitive keys (api_key, authorization, password, …)
    * whole. `false` disables; an array adds extra key names. Default: true.
@@ -66,5 +69,6 @@ export function redactTrace(
 export function scanTrace(input: string, options?: TraceOptions): Report;
 export function luhnCheck(digits: string): boolean;
 export function ibanCheck(value: string): boolean;
+export function saudiIdCheck(value: string): boolean;
 
 export default redactTrace;

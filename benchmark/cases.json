@@ -1,0 +1,750 @@
+{
+  "description": "Labeled redaction cases: input text, the type that should (or should not) be redacted. All values fabricated. Near-misses must produce zero redactions of any type.",
+  "cases": [
+    {
+      "id": "email-01",
+      "category": "email",
+      "input": "mail sara@example.com please",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "email-02",
+      "category": "email",
+      "input": "cc: first.last+tag@sub.example.co",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-01",
+      "category": "api-key",
+      "input": "key sk-proj-abcdefgh12345678 here",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-02",
+      "category": "api-key",
+      "input": "ghp_abcdefgh1234567890abcd",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-03",
+      "category": "api-key",
+      "input": "AKIAIOSFODNN7EXAMPLE",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-04",
+      "category": "api-key",
+      "input": "AIzaSyA1234567890abcdefghijklmnopqrstu",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "jwt-01",
+      "category": "jwt",
+      "input": "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signaturepart",
+      "type": "jwt",
+      "expectRedacted": true
+    },
+    {
+      "id": "bearer-token-01",
+      "category": "bearer-token",
+      "input": "Authorization: Bearer abcdef1234567890",
+      "type": "bearer-token",
+      "expectRedacted": true
+    },
+    {
+      "id": "basic-auth-01",
+      "category": "basic-auth",
+      "input": "Authorization: Basic dXNlcjpwYXNz",
+      "type": "basic-auth",
+      "expectRedacted": true
+    },
+    {
+      "id": "url-credentials-01",
+      "category": "url-credentials",
+      "input": "postgres://app:s3cretpass@db.internal:5432/prod",
+      "type": "url-credentials",
+      "expectRedacted": true
+    },
+    {
+      "id": "url-credentials-02",
+      "category": "url-credentials",
+      "input": "redis://:s3cretpass@cache:6379",
+      "type": "url-credentials",
+      "expectRedacted": true
+    },
+    {
+      "id": "connection-string-01",
+      "category": "connection-string",
+      "input": "Server=db;User Id=app;Password=hunter2pass;Database=prod",
+      "type": "connection-string",
+      "expectRedacted": true
+    },
+    {
+      "id": "url-query-secret-01",
+      "category": "url-query-secret",
+      "input": "https://x.example/cb?api_key=abc123secret&page=2",
+      "type": "url-query-secret",
+      "expectRedacted": true
+    },
+    {
+      "id": "url-query-secret-02",
+      "category": "url-query-secret",
+      "input": "https://x.example/f?X-Amz-Signature=abcdef123456&expires=9",
+      "type": "url-query-secret",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-01",
+      "category": "secret-assignment",
+      "input": "api_key = \"abc123secretvalue\"",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-02",
+      "category": "secret-assignment",
+      "input": "password: hunter2pass",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "iban-01",
+      "category": "iban",
+      "input": "refund to SA0380000000608010167519 please",
+      "type": "iban",
+      "expectRedacted": true
+    },
+    {
+      "id": "iban-02",
+      "category": "iban",
+      "input": "IBAN DE89370400440532013000",
+      "type": "iban",
+      "expectRedacted": true
+    },
+    {
+      "id": "credit-card-01",
+      "category": "credit-card",
+      "input": "card 4242 4242 4242 4242 ok",
+      "type": "credit-card",
+      "expectRedacted": true
+    },
+    {
+      "id": "credit-card-02",
+      "category": "credit-card",
+      "input": "card 378282246310005 ok",
+      "type": "credit-card",
+      "expectRedacted": true
+    },
+    {
+      "id": "saudi-id-01",
+      "category": "saudi-id",
+      "input": "national id 1234567897 verified",
+      "type": "saudi-id",
+      "expectRedacted": true
+    },
+    {
+      "id": "saudi-id-02",
+      "category": "saudi-id",
+      "input": "iqama 2000000014 verified",
+      "type": "saudi-id",
+      "expectRedacted": true
+    },
+    {
+      "id": "saudi-id-03",
+      "category": "saudi-id",
+      "input": "الهوية ١٢٣٤٥٦٧٨٩٧",
+      "type": "saudi-id",
+      "expectRedacted": true
+    },
+    {
+      "id": "phone-01",
+      "category": "phone",
+      "input": "call +966512345678 today",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "phone-02",
+      "category": "phone",
+      "input": "call 0512345678 today",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "phone-03",
+      "category": "phone",
+      "input": "call +1 415 555 0132 today",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "private-key-01",
+      "category": "private-key",
+      "input": "-----BEGIN PRIVATE KEY-----\nabc123\n-----END PRIVATE KEY-----",
+      "type": "private-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "ip-address-01",
+      "category": "ip-address",
+      "input": "from 192.168.1.10 retry",
+      "type": "ip-address",
+      "expectRedacted": true,
+      "options": {
+        "ips": true
+      }
+    },
+    {
+      "id": "near-miss-email-01",
+      "category": "near-miss-email",
+      "input": "meet @ noon, bring 3 @ signs",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-email-02",
+      "category": "near-miss-email",
+      "input": "version 1.2.3 released",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-api-key-01",
+      "category": "near-miss-api-key",
+      "input": "the sk- prefix means secret key",
+      "type": "api-key",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-api-key-02",
+      "category": "near-miss-api-key",
+      "input": "AKIA is an AWS prefix",
+      "type": "api-key",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-jwt-01",
+      "category": "near-miss-jwt",
+      "input": "eyJ is how a JWT header starts",
+      "type": "jwt",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-iban-01",
+      "category": "near-miss-iban",
+      "input": "reference SA0380000000608010167518",
+      "type": "iban",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-credit-card-01",
+      "category": "near-miss-credit-card",
+      "input": "order 4242 4242 4242 4241",
+      "type": "credit-card",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-credit-card-02",
+      "category": "near-miss-credit-card",
+      "input": "asset tag 1234567890123456",
+      "type": "credit-card",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-saudi-id-01",
+      "category": "near-miss-saudi-id",
+      "input": "order 1234567890 shipped",
+      "type": "saudi-id",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-saudi-id-02",
+      "category": "near-miss-saudi-id",
+      "input": "ref 3234567897",
+      "type": "saudi-id",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-phone-01",
+      "category": "near-miss-phone",
+      "input": "room 512345678",
+      "type": "phone",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-phone-02",
+      "category": "near-miss-phone",
+      "input": "year 2026, 12 months",
+      "type": "phone",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-secret-assignment-01",
+      "category": "near-miss-secret-assignment",
+      "input": "api_key = \"your-api-key\"",
+      "type": "secret-assignment",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-secret-assignment-02",
+      "category": "near-miss-secret-assignment",
+      "input": "password = ${DB_PASSWORD}",
+      "type": "secret-assignment",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-url-query-secret-01",
+      "category": "near-miss-url-query-secret",
+      "input": "https://x.example/list?monkey=banana&sort_key=name&page=2",
+      "type": "url-query-secret",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-url-query-secret-02",
+      "category": "near-miss-url-query-secret",
+      "input": "https://x.example/cb?api_key=your-api-key",
+      "type": "url-query-secret",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-connection-string-01",
+      "category": "near-miss-connection-string",
+      "input": "Server=db;Password=<redacted>;Database=prod",
+      "type": "connection-string",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-bearer-token-01",
+      "category": "near-miss-bearer-token",
+      "input": "Bearer of good news arrived",
+      "type": "bearer-token",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-ip-address-01",
+      "category": "near-miss-ip-address",
+      "input": "from 192.168.1.10 retry",
+      "type": "ip-address",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-usage-01",
+      "category": "near-miss-usage",
+      "input": "prompt_tokens 80 completion_tokens 12 total_tokens 92",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-usage-02",
+      "category": "near-miss-usage",
+      "input": "max_tokens=4096 temperature=0.7",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-plain-01",
+      "category": "near-miss-plain",
+      "input": "the model refused and suggested a refund",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "near-miss-plain-02",
+      "category": "near-miss-plain",
+      "input": "طلب العميل استرداد المبلغ خلال 30 يوم",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-03",
+      "category": "email",
+      "input": "user1@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-03",
+      "category": "near-miss-plain",
+      "input": "ticket #1001 resolved in 1 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-04",
+      "category": "email",
+      "input": "user2@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-04",
+      "category": "near-miss-plain",
+      "input": "ticket #1002 resolved in 2 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-05",
+      "category": "email",
+      "input": "user3@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-05",
+      "category": "near-miss-plain",
+      "input": "ticket #1003 resolved in 3 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-06",
+      "category": "email",
+      "input": "user4@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-06",
+      "category": "near-miss-plain",
+      "input": "ticket #1004 resolved in 4 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-07",
+      "category": "email",
+      "input": "user5@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-07",
+      "category": "near-miss-plain",
+      "input": "ticket #1005 resolved in 5 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-08",
+      "category": "email",
+      "input": "user6@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-08",
+      "category": "near-miss-plain",
+      "input": "ticket #1006 resolved in 6 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-09",
+      "category": "email",
+      "input": "user7@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-09",
+      "category": "near-miss-plain",
+      "input": "ticket #1007 resolved in 7 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-10",
+      "category": "email",
+      "input": "user8@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-10",
+      "category": "near-miss-plain",
+      "input": "ticket #1008 resolved in 8 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-11",
+      "category": "email",
+      "input": "user9@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-11",
+      "category": "near-miss-plain",
+      "input": "ticket #1009 resolved in 9 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "email-12",
+      "category": "email",
+      "input": "user10@example.com",
+      "type": "email",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-12",
+      "category": "near-miss-plain",
+      "input": "ticket #1010 resolved in 10 days",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "api-key-05",
+      "category": "api-key",
+      "input": "leaked sk-ant-abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-06",
+      "category": "api-key",
+      "input": "leaked sk-or-v1-abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-07",
+      "category": "api-key",
+      "input": "leaked glpat-abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-08",
+      "category": "api-key",
+      "input": "leaked hf_abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-09",
+      "category": "api-key",
+      "input": "leaked gsk_abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-10",
+      "category": "api-key",
+      "input": "leaked xai-abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "api-key-11",
+      "category": "api-key",
+      "input": "leaked npm_abcdefgh1234567890XYZW in log",
+      "type": "api-key",
+      "expectRedacted": true
+    },
+    {
+      "id": "saudi-id-04",
+      "category": "saudi-id",
+      "input": "id 1000000008",
+      "type": "saudi-id",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-saudi-id-03",
+      "category": "near-miss-saudi-id",
+      "input": "id 1000000009",
+      "type": "saudi-id",
+      "expectRedacted": false
+    },
+    {
+      "id": "saudi-id-05",
+      "category": "saudi-id",
+      "input": "id 2000000014",
+      "type": "saudi-id",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-saudi-id-04",
+      "category": "near-miss-saudi-id",
+      "input": "id 2000000015",
+      "type": "saudi-id",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-04",
+      "category": "phone",
+      "input": "mobile 0511234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-03",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef1secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-13",
+      "category": "near-miss-plain",
+      "input": "step 1 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-05",
+      "category": "phone",
+      "input": "mobile 0521234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-04",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef2secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-14",
+      "category": "near-miss-plain",
+      "input": "step 2 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-06",
+      "category": "phone",
+      "input": "mobile 0531234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-05",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef3secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-15",
+      "category": "near-miss-plain",
+      "input": "step 3 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-07",
+      "category": "phone",
+      "input": "mobile 0541234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-06",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef4secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-16",
+      "category": "near-miss-plain",
+      "input": "step 4 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-08",
+      "category": "phone",
+      "input": "mobile 0551234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-07",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef5secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-17",
+      "category": "near-miss-plain",
+      "input": "step 5 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-09",
+      "category": "phone",
+      "input": "mobile 0561234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-08",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef6secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-18",
+      "category": "near-miss-plain",
+      "input": "step 6 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-10",
+      "category": "phone",
+      "input": "mobile 0571234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-09",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef7secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-19",
+      "category": "near-miss-plain",
+      "input": "step 7 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    },
+    {
+      "id": "phone-11",
+      "category": "phone",
+      "input": "mobile 0581234567",
+      "type": "phone",
+      "expectRedacted": true
+    },
+    {
+      "id": "secret-assignment-10",
+      "category": "secret-assignment",
+      "input": "access_token: abcdef8secretvalue",
+      "type": "secret-assignment",
+      "expectRedacted": true
+    },
+    {
+      "id": "near-miss-plain-20",
+      "category": "near-miss-plain",
+      "input": "step 8 of 8 completed without errors",
+      "type": "email",
+      "expectRedacted": false
+    }
+  ]
+}

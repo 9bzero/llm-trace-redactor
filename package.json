@@ -1,1 +1,62 @@
-{"author":"s (https://github.com/9bzero)","bin":{"llm-trace-redactor":"./src/cli.js"},"bugs":{"url":"https://github.com/9bzero/llm-trace-redactor/issues"},"description":"Zero-dependency, local-first redaction of secrets and PII from LLM traces (JSON, JSONL, text): API keys, bearer tokens, JWTs, emails, Saudi/international phones, IBANs, Luhn-checked cards, optional IPs. Reports carry counts and types only, never values.","engines":{"node":">=18"},"exports":{".":{"default":"./src/index.js","import":"./src/index.js","types":"./src/index.d.ts"},"./package.json":"./package.json"},"files":["src","README.md","LICENSE","CHANGELOG.md","examples"],"homepage":"https://github.com/9bzero/llm-trace-redactor#readme","keywords":["llm","redaction","pii","secrets","traces","jsonl","privacy","local-first","cli","developer-tools"],"license":"MIT","main":"./src/index.js","name":"llm-trace-redactor","publishConfig":{"access":"public"},"repository":{"type":"git","url":"git+https://github.com/9bzero/llm-trace-redactor.git"},"scripts":{"test":"node --test"},"sideEffects":false,"type":"module","types":"./src/index.d.ts","version":"0.1.0"}
+{
+  "author": "s (https://github.com/9bzero)",
+  "bin": {
+    "llm-trace-redactor": "./src/cli.js"
+  },
+  "bugs": {
+    "url": "https://github.com/9bzero/llm-trace-redactor/issues"
+  },
+  "description": "Is this LLM trace safe to share? Zero-dependency, local-first redaction of secrets and PII from traces (JSON, JSONL, text): API keys, bearer tokens, JWTs, emails, Saudi IDs/phones, IBANs, Luhn-checked cards. Reports carry counts and types only, never values.",
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "default": "./src/index.js",
+      "import": "./src/index.js",
+      "types": "./src/index.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "examples",
+    "benchmark",
+    "docs"
+  ],
+  "homepage": "https://9bzero.github.io/llm-trace-redactor/",
+  "keywords": [
+    "llm",
+    "redaction",
+    "pii",
+    "secrets",
+    "traces",
+    "jsonl",
+    "privacy",
+    "local-first",
+    "cli",
+    "developer-tools"
+  ],
+  "license": "MIT",
+  "main": "./src/index.js",
+  "name": "llm-trace-redactor",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9bzero/llm-trace-redactor.git"
+  },
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "node benchmark/run.mjs",
+    "sync:playground": "cp src/index.js docs/llm-trace-redactor.js"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "types": "./src/index.d.ts",
+  "version": "0.2.0"
+}

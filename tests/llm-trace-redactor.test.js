@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   redactText, redactValue, redactTrace, scanText, scanValue, scanTrace,
-  luhnCheck, ibanCheck,
+  luhnCheck, ibanCheck, saudiIdCheck,
 } from '../src/index.js';
 
 // All secrets below are fabricated test fixtures, not real credentials.
@@ -38,7 +38,7 @@ test('bare JWT is redacted as jwt', () => {
 });
 
 test('redacts emails', () => {
-  const { text, report } = redactText('mail sultan.test+tag@example.co.uk please');
+  const { text, report } = redactText('mail sara.test+tag@example.co.uk please');
   assert.equal(text, 'mail [REDACTED:email] please');
   assert.equal(report.byType.email, 1);
 });
@@ -340,4 +340,58 @@ test('new types can be disabled individually; empty-user URL credentials redact'
   const redis = redactText('redis://:hunter2pass@cache.internal:6379/0');
   assert.equal(redis.text, 'redis://:[REDACTED:url-credentials]@cache.internal:6379/0');
   assert.deepEqual(redis.report.byType, { 'url-credentials': 1 });
+});
+
+test('saudi-id: checksum-valid IDs redact, look-alikes survive', () => {
+  const { text, report } = redactText('id 1234567897 and order 1234567890 and ref 3234567897');
+  assert.match(text, /\[REDACTED:saudi-id\]/);
+  assert.match(text, /1234567890/);
+  assert.match(text, /3234567897/);
+  assert.equal(report.byType['saudi-id'], 1);
+  assert.equal(saudiIdCheck('1234567897'), true);
+  assert.equal(saudiIdCheck('1234567890'), false);
+  assert.equal(saudiIdCheck('١٢٣٤٥٦٧٨٩٧'), true);
+  const ar = redactText('الهوية ١٢٣٤٥٦٧٨٩٧');
+  assert.equal(ar.report.byType['saudi-id'], 1);
+  const off = redactText('id 1234567897', { types: { 'saudi-id': false } });
+  assert.match(off.text, /1234567897/);
+});
+
+test('consistentPlaceholders: same value, same numbered placeholder', () => {
+  const { text, report } = redactText(
+    'a@example.com wrote to b@example.com; a@example.com again',
+    { consistentPlaceholders: true },
+  );
+  assert.equal(text, '[REDACTED:email:1] wrote to [REDACTED:email:2]; [REDACTED:email:1] again');
+  assert.equal(report.total, 3);
+  const trace = redactTrace(
+    '{"from":"a@example.com"}\n{"to":"a@example.com","cc":"b@example.com"}',
+    { consistentPlaceholders: true },
+  );
+  assert.match(trace.output, /email:1/);
+  assert.match(trace.output, /email:2/);
+  assert.equal((trace.output.match(/email:1/g) || []).length, 2);
+  // Default stays unnumbered.
+  assert.match(redactText('a@example.com').text, /\[REDACTED:email\]/);
+});
+
+test('benchmark corpus is labeled and fully reproduced', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { cases } = JSON.parse(readFileSync(new URL('../benchmark/cases.json', import.meta.url), 'utf8'));
+  assert.ok(cases.length >= 100);
+  for (const c of cases) {
+    const { report } = redactText(c.input, c.options ?? {});
+    const found = report.byType[c.type] ?? 0;
+    assert.equal(found > 0, c.expectRedacted, `${c.id}: expected ${c.type} redacted=${c.expectRedacted}, got ${found}`);
+    if (!c.expectRedacted) assert.equal(report.total, 0, `${c.id}: near-miss must stay clean`);
+  }
+});
+
+test('playground ships a synced local copy of the library (no CDN dependency)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const docsCopy = readFileSync(new URL('../docs/llm-trace-redactor.js', import.meta.url), 'utf8');
+  assert.equal(docsCopy, src, 'docs/llm-trace-redactor.js must match src/index.js — copy it over after editing the library');
+  const page = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(page, /import\('\.\/llm-trace-redactor\.js'\)/);
 });

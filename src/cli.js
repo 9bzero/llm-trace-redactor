@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { redactTrace } from './index.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const HELP = `llm-trace-redactor ${VERSION}
 Redact secrets and PII from LLM traces (JSON, JSONL, or text) — locally.
@@ -23,6 +23,8 @@ Options:
                       and exit 1 if anything was found, 0 if clean
   --format <fmt>      auto (default) | json | jsonl | text
   --ips               Also redact IP addresses (off by default)
+  --consistent        Number placeholders per value ([REDACTED:email:1])
+                      so repeated values stay distinguishable
   --placeholder <s>   Use this placeholder for every redaction
                       (default: [REDACTED:<type>])
   -o, --out <file>    Write the redacted trace to a file instead of stdout
@@ -39,7 +41,7 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { file: null, json: false, check: false, format: 'auto', ips: false, placeholder: undefined, out: null, quiet: false };
+  const opts = { file: null, json: false, check: false, format: 'auto', ips: false, consistent: false, placeholder: undefined, out: null, quiet: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     switch (arg) {
@@ -48,6 +50,7 @@ function parseArgs(argv) {
       case '--json': opts.json = true; break;
       case '--check': opts.check = true; break;
       case '--ips': opts.ips = true; break;
+      case '--consistent': opts.consistent = true; break;
       case '--quiet': opts.quiet = true; break;
       case '--format': {
         const v = argv[++i];
@@ -97,6 +100,7 @@ function main() {
   const { output, format, report, value } = redactTrace(input, {
     format: opts.format,
     ips: opts.ips,
+    consistentPlaceholders: opts.consistent,
     placeholder: opts.placeholder,
   });
 

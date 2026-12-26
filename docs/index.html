@@ -18,7 +18,7 @@ label{margin-inline-start:14px}
 <p>Paste an LLM trace (JSON, JSONL, or text). Redaction runs locally in your
 browser — the trace is never sent anywhere. Reports contain counts and types
 only, never matched values. For sensitive traces, prefer the CLI locally.</p>
-<textarea id="input" dir="auto">{"model":"gpt-example","headers":{"Authorization":"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123"},"messages":[{"role":"user","content":"Mail sultan.test@example.com or call +966 55 123 4567 about card 4242 4242 4242 4242; db Server=db.internal;User Id=app;Password=hunter2pass;Database=prod; callback https://api.example.com/hook?page=2&api_key=secretvalue123&sort=name"}],"usage":{"prompt_tokens":120,"total_tokens":160}}</textarea>
+<textarea id="input" dir="auto">{"model":"gpt-example","headers":{"Authorization":"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart123"},"messages":[{"role":"user","content":"Mail sara.test@example.com or call +966 55 123 4567 about card 4242 4242 4242 4242; db Server=db.internal;User Id=app;Password=hunter2pass;Database=prod; callback https://api.example.com/hook?page=2&api_key=secretvalue123&sort=name"}],"usage":{"prompt_tokens":120,"total_tokens":160}}</textarea>
 <br>
 <button id="run">Redact</button>
 <label><input type="checkbox" id="ips"> Also redact IP addresses</label>
@@ -27,9 +27,11 @@ only, never matched values. For sensitive traces, prefer the CLI locally.</p>
 <h2>Report (counts and types only)</h2>
 <pre id="report"></pre>
 <p><a href="https://github.com/9bzero/llm-trace-redactor">Source, CLI, examples, and documentation</a></p>
-<script>setTimeout(()=>{const o=document.querySelector('#out');if(o&&o.textContent==='Loading…')o.textContent='Could not load the library from the CDN. Check your connection and reload, or run it locally from the repository.'},8000)</script>
+<script>setTimeout(()=>{const o=document.querySelector('#out');if(o&&o.textContent==='Loading…')o.textContent='Could not load the library. Check your connection and reload, or run it locally from the repository.'},8000)</script>
 <script type="module">
-import { redactTrace } from 'https://cdn.jsdelivr.net/gh/9bzero/llm-trace-redactor@main/src/index.js';
+let redactTrace;
+try { ({ redactTrace } = await import('./llm-trace-redactor.js')); }
+catch { ({ redactTrace } = await import('https://cdn.jsdelivr.net/gh/9bzero/llm-trace-redactor@main/src/index.js')); }
 const input=document.querySelector('#input'), out=document.querySelector('#out'), report=document.querySelector('#report'), ips=document.querySelector('#ips');
 function run(){
   try{

@@ -1,27 +1,35 @@
-# llm-trace-redactor
+# Is this LLM trace safe to share?
 
-[![CI](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/llm-trace-redactor)](https://github.com/9bzero/llm-trace-redactor/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
 
-Redact secrets and PII from LLM traces — JSON, JSONL, or plain text —
-**locally**, before you paste a trace into an issue, a PR, or a chat.
+**Redact secrets and PII from LLM traces — JSON, JSONL, or plain text —
+locally, before you paste a trace into an issue, a PR, or a chat.**
 
-Zero dependencies, Node ≥ 18. Works as a CLI (stdin/file, CI-friendly
-`--check` exit codes, `--json` envelope) and as a library. **Reports
-contain counts and types only, never matched values**, so they are safe
-to paste into CI logs. Nothing leaves your machine: no network calls,
-no telemetry.
+- **Nothing leaves your machine:** zero dependencies, no network, no
+  telemetry. Reports contain counts and types only, never matched
+  values, so they are safe to paste into CI logs.
+- **Structure preserved:** JSON key order, arrays, numbers, booleans,
+  and nulls pass through — including usage fields (`prompt_tokens`,
+  `max_tokens`), which are never mistaken for secrets.
+- **Checksums, not just shapes:** cards must pass Luhn, IBANs mod-97,
+  Saudi IDs their checksum — look-alike order numbers survive.
+- **Readable output:** optional consistent placeholders
+  (`[REDACTED:email:1]`) keep repeated values distinguishable.
 
-Structure is preserved: JSON key order, arrays, numbers, booleans, and
-nulls pass through untouched — including LLM usage fields
-(`prompt_tokens`, `max_tokens`, …), which are never mistaken for secrets.
+**[Try it in your browser](https://9bzero.github.io/llm-trace-redactor/)** —
+paste a trace, see the redaction; the library runs in your page.
 
-## Quick start
+## 10-second demo
 
 ```bash
-npx llm-trace-redactor trace.jsonl > clean.jsonl
-cat prompt.txt | npx llm-trace-redactor
-npx llm-trace-redactor --check trace.json   # CI gate: exit 1 if anything found
+git clone https://github.com/9bzero/llm-trace-redactor.git
+cd llm-trace-redactor
+node src/cli.js examples/trace.jsonl --ips     # redacted trace → stdout, summary → stderr
+node src/cli.js --check examples/trace.json    # CI gate: exit 1 if anything is found
 ```
+
+Requires Node.js 18+. The npm name is reserved in `package.json`, but
+until it is published, clone-and-run is the supported install path.
 
 Given [`examples/trace.jsonl`](examples/trace.jsonl):
 
@@ -30,13 +38,25 @@ $ node src/cli.js examples/trace.jsonl --ips
 {"ts":"2026-12-21T10:00:00Z","role":"user","content":"Refund to IBAN [REDACTED:iban] please"}
 {"ts":"2026-12-21T10:00:04Z","role":"assistant","content":"Done. Confirmation sent to [REDACTED:email].","usage":{"prompt_tokens":80,"completion_tokens":12,"total_tokens":92}}
 {"ts":"2026-12-21T10:00:09Z","role":"tool","content":"db postgres://app:[REDACTED:url-credentials]@db.internal:5432/prod unreachable from [REDACTED:ip-address]"}
-{"ts":"2026-12-21T10:00:12Z","role":"tool","content":"retry Server=db.internal;User Id=app;Password=[REDACTED:connection-string];Database=prod via https://api.example.com/v1?page=2&api_key=[REDACTED:url-query-secret]&sort=name"}
+{"ts":"2026-12-21T10:00:12Z","role":"tool","content":"retry Server=db.internal;User Id=app;Password=<redacted>"}
 ```
 
-The redacted trace goes to stdout; the summary
-(`6 redaction(s) [connection-string×1, email×1, iban×1, ip-address×1, url-credentials×1, url-query-secret×1] (jsonl)`)
-goes to stderr, so piping stays clean. All values in `examples/` are
-fabricated fixtures, not real credentials.
+All values in `examples/` are fabricated fixtures, not real credentials.
+
+## Evidence, not adjectives
+
+| Check | Published result |
+| --- | ---: |
+| Benchmark cases | 106 labeled cases (positives + near-misses) |
+| Precision / recall / F1 | 1.00 / 1.00 / 1.00 |
+| False positives / false negatives | 0 / 0 |
+| Detector types | 16 |
+| Tests | 48 passing |
+| Dependencies | 0 |
+
+Reproduce it: `node benchmark/run.mjs`. The corpus is synthetic and
+published in [`benchmark/`](benchmark/) — regression evidence, not a
+guarantee about every trace. See [honest limits](#honest-limits).
 
 ## What it redacts
 
@@ -55,6 +75,7 @@ fabricated fixtures, not real credentials.
 | `email` | Email addresses, including as object keys |
 | `iban` | IBANs that pass the ISO 13616 mod-97 check, spaced or compact (e.g. Saudi `SA03 8000 …`) |
 | `credit-card` | 13–19 digit runs (spaced/dashed/plain) that pass the Luhn check |
+| `saudi-id` | Saudi national IDs and iqamas: 10 digits, first digit 1/2, Luhn checksum (Arabic-Indic digits included); checksum-invalid look-alikes survive |
 | `phone` | Saudi mobiles (`+966…`, `00966…`, `966…`, `05…`, grouped or not) and international `+…` numbers (8–15 digits) |
 | `ip-address` | IPv4/IPv6 — **off by default**, opt in with `--ips` / `{ ips: true }` |
 
@@ -72,6 +93,7 @@ llm-trace-redactor [file] [options]     # no file (or "-") reads stdin
                       found, 0 if clean — a CI gate before sharing
   --format <fmt>      auto (default) | json | jsonl | text
   --ips               Also redact IP addresses
+  --consistent        Number placeholders per value ([REDACTED:email:1])
   --placeholder <s>   Placeholder for every redaction
                       (default: [REDACTED:<type>])
   -o, --out <file>    Write the redacted trace to a file
@@ -102,6 +124,8 @@ scanTrace(traceString);                    // report only, counts/types, no valu
 ```
 
 Options (all functions): `placeholder` (string or `(type) => string`),
+`consistentPlaceholders` (number default placeholders per distinct
+value, same value → same placeholder within one call),
 `types` (per-type on/off, e.g. `{ email: false }`), `ips` (default
 `false`), `sensitiveKeys` (`false` to disable whole-field redaction, or
 an array of extra key names), `customPatterns`
@@ -110,11 +134,50 @@ an array of extra key names), `customPatterns`
 
 ## Playground
 
-Open [`docs/index.html`](docs/index.html) (or the GitHub Pages build):
-paste a trace and see the redacted output and report. It loads the
-library from the repository CDN and runs entirely in your browser —
-pasted traces are never sent anywhere. For sensitive traces, prefer the
-CLI/library locally.
+Open the [live playground](https://9bzero.github.io/llm-trace-redactor/):
+paste a trace and see the redacted output and report. It runs a synced
+local copy of the library entirely in your browser — pasted traces are
+never sent anywhere. For sensitive traces, prefer the CLI/library
+locally.
+
+## How it compares
+
+[Microsoft Presidio](https://github.com/microsoft/presidio) is the
+established PII engine and is stronger for unstructured prose: NER
+models find names and addresses this tool deliberately doesn't try to
+find, at the cost of a Python service and model weights.
+[gitleaks](https://github.com/gitleaks/gitleaks) and
+[TruffleHog](https://github.com/trufflesecurity/trufflehog) are stronger
+for scanning repositories and git history, and TruffleHog can verify
+credentials live.
+
+This tool is the narrow, local end: one zero-dependency Node package
+that understands LLM trace shapes (JSON/JSONL, usage fields, tool
+results), preserves structure so the redacted trace still debugs, and
+reports counts only. Saudi IDs/phones and Arabic-Indic digits are
+first-class. If you need names/addresses or repo-history scanning, use
+the tools above — ideally in addition, not instead.
+
+## FAQ
+
+**Does a clean report mean the trace is safe?** No — it means no known
+pattern matched. Review before sharing, and rotate any credential that
+may already have leaked; redaction is not revocation.
+
+**Why are IPs off by default?** Internal addresses are often the useful
+part of a debugging trace, and public IPs are weak identifiers. Opt in
+with `--ips` when sharing externally.
+
+**Can I keep repeated values distinguishable?** Yes:
+`--consistent` / `consistentPlaceholders: true` numbers placeholders
+per distinct value within one call. The numbering itself reveals only
+equality, never the values.
+
+**What about names and addresses?** Not detected — no NER model, by
+design. Pair with Presidio if free-text identity matters.
+
+**Does `--check` print the trace?** No, only the counts-only report,
+so it is safe as a CI gate in public logs.
 
 ## Honest limits
 
@@ -138,9 +201,17 @@ CLI/library locally.
 
 ```bash
 npm test        # node --test, no dependencies to install
+node benchmark/run.mjs
 npm pack        # inspect the publish tarball
 ```
 
 ## License
 
 [MIT](LICENSE)
+
+## Related tools
+
+- [is-this-skill-safe](https://github.com/9bzero/is-this-skill-safe) — scan agent skills before installing them
+- [prompt-regression](https://github.com/9bzero/prompt-regression) — regression-test prompts with snapshots and assertions
+- [arabic-chunker](https://github.com/9bzero/arabic-chunker) — Arabic-aware chunking for RAG
+- [tool-schema-lint](https://github.com/9bzero/tool-schema-lint) — lint LLM agent tool definitions

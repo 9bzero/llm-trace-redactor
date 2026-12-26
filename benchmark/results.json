@@ -1,0 +1,11 @@
+{
+  "cases": 106,
+  "truePositives": 63,
+  "trueNegatives": 43,
+  "falsePositives": 0,
+  "falseNegatives": 0,
+  "precision": 1,
+  "recall": 1,
+  "f1": 1,
+  "misses": []
+}

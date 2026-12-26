@@ -18,6 +18,7 @@ export const TYPES = [
   'email',
   'iban',
   'credit-card',
+  'saudi-id',
   'phone',
   'ip-address',
 ];
@@ -46,6 +47,23 @@ function makePlaceholder(options) {
   const p = options?.placeholder;
   if (typeof p === 'function') return (type) => String(p(type));
   if (typeof p === 'string' && p.length > 0) return () => p;
+  if (options?.consistentPlaceholders) {
+    // Same value -> same numbered placeholder within one call, so a trace
+    // stays readable ("[REDACTED:email:1] replied to [REDACTED:email:2]")
+    // without revealing the values. Numbering is per type, in first-seen
+    // order, and resets every call. The report still carries counts only.
+    const seen = new Map();
+    const counts = new Map();
+    return (type, value) => {
+      const key = `${type}\u0000${value ?? ''}`;
+      if (!seen.has(key)) {
+        const n = (counts.get(type) ?? 0) + 1;
+        counts.set(type, n);
+        seen.set(key, `[REDACTED:${type}:${n}]`);
+      }
+      return seen.get(key);
+    };
+  }
   return (type) => `[REDACTED:${type}]`;
 }
 
@@ -89,6 +107,23 @@ export function ibanCheck(value) {
   return remainder === 1;
 }
 
+/** Saudi national ID / iqama check: 10 digits, first digit 1 (citizen) or
+ * 2 (resident), Luhn checksum over the whole number. Arabic-Indic digits
+ * are accepted. This is a format check, not proof an ID was issued. */
+export function saudiIdCheck(value) {
+  const d = String(value)
+    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/\D/g, '');
+  if (!/^[12]\d{9}$/.test(d)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    let n = d.charCodeAt(i) - 48;
+    if (i % 2 === 0) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
 const API_KEY_PATTERNS = [
   // Anthropic, OpenRouter, OpenAI-style (sk-…, sk-proj-…), DeepSeek, etc.
   /\bsk-ant-[A-Za-z0-9_-]{10,}\b/g,
@@ -123,7 +158,7 @@ function detectors(options, placeholder, hit) {
     list.push((text) =>
       text.replace(
         /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----/g,
-        () => { hit('private-key'); return placeholder('private-key'); },
+        (m) => { hit('private-key'); return placeholder('private-key', m); },
       ));
   }
 
@@ -135,7 +170,7 @@ function detectors(options, placeholder, hit) {
         (m, prefix, password) => {
           if (isPlaceholderValue(password)) return m;
           hit('url-credentials');
-          return `${prefix}:${placeholder('url-credentials')}@`;
+          return `${prefix}:${placeholder('url-credentials', password)}@`;
         },
       ));
   }
@@ -157,7 +192,7 @@ function detectors(options, placeholder, hit) {
       const value = (quote ? raw.slice(1, -1) : raw).trim();
       if (!value || isPlaceholderValue(value)) return m;
       hit('connection-string');
-      return `${name}${sep}${quote}${placeholder('connection-string')}${quote}`;
+      return `${name}${sep}${quote}${placeholder('connection-string', value)}${quote}`;
     };
     list.push((text) => {
       let out = text;
@@ -199,7 +234,7 @@ function detectors(options, placeholder, hit) {
           try { decoded = decodeURIComponent(value); } catch { /* keep raw */ }
           if (isPlaceholderValue(decoded)) return m;
           hit('url-query-secret');
-          return `${prefix}${placeholder('url-query-secret')}`;
+          return `${prefix}${placeholder('url-query-secret', value)}`;
         },
       ));
   }
@@ -209,7 +244,7 @@ function detectors(options, placeholder, hit) {
       text.replace(/\bBearer\s+([A-Za-z0-9._~+/=-]{8,})/g, (m, token) => {
         if (isPlaceholderValue(token)) return m;
         hit('bearer-token');
-        return `Bearer ${placeholder('bearer-token')}`;
+        return `Bearer ${placeholder('bearer-token', token)}`;
       }));
   }
 
@@ -218,7 +253,7 @@ function detectors(options, placeholder, hit) {
       text.replace(/\bBasic\s+([A-Za-z0-9+/]{8,}={0,2})/g, (m, token) => {
         if (isPlaceholderValue(token)) return m;
         hit('basic-auth');
-        return `Basic ${placeholder('basic-auth')}`;
+        return `Basic ${placeholder('basic-auth', token)}`;
       }));
   }
 
@@ -226,7 +261,7 @@ function detectors(options, placeholder, hit) {
     list.push((text) =>
       text.replace(
         /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
-        () => { hit('jwt'); return placeholder('jwt'); },
+        (m) => { hit('jwt'); return placeholder('jwt', m); },
       ));
   }
 
@@ -234,7 +269,7 @@ function detectors(options, placeholder, hit) {
     list.push((text) => {
       let out = text;
       for (const pattern of API_KEY_PATTERNS) {
-        out = out.replace(pattern, () => { hit('api-key'); return placeholder('api-key'); });
+        out = out.replace(pattern, (m) => { hit('api-key'); return placeholder('api-key', m); });
       }
       return out;
     });
@@ -250,7 +285,7 @@ function detectors(options, placeholder, hit) {
         (m, key, sep, quote, value) => {
           if (isPlaceholderValue(value)) return m;
           hit('secret-assignment');
-          return `${key}${sep}${quote}${placeholder('secret-assignment')}${quote}`;
+          return `${key}${sep}${quote}${placeholder('secret-assignment', value)}${quote}`;
         },
       ));
   }
@@ -259,7 +294,7 @@ function detectors(options, placeholder, hit) {
     list.push((text) =>
       text.replace(
         /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
-        () => { hit('email'); return placeholder('email'); },
+        (m) => { hit('email'); return placeholder('email', m.toLowerCase()); },
       ));
   }
 
@@ -270,7 +305,7 @@ function detectors(options, placeholder, hit) {
         (m) => {
           if (!ibanCheck(m)) return m;
           hit('iban');
-          return placeholder('iban');
+          return placeholder('iban', m.replace(/[\s-]/g, '').toUpperCase());
         },
       ));
   }
@@ -281,7 +316,20 @@ function detectors(options, placeholder, hit) {
         const digits = m.replace(/\D/g, '');
         if (!luhnCheck(digits)) return m;
         hit('credit-card');
-        return placeholder('credit-card');
+        return placeholder('credit-card', digits);
+      }));
+  }
+
+  if (enabled(options, 'saudi-id')) {
+    // 10 digits starting 1/2 with a valid Luhn checksum, Western or
+    // Arabic-Indic digits. The checksum keeps most order/reference
+    // numbers untouched; disable via types: { 'saudi-id': false } if
+    // your traces carry look-alike identifiers.
+    list.push((text) =>
+      text.replace(/\b[12]\d{9}\b|[\u0661\u0662][\u0660-\u0669]{9}/g, (m) => {
+        if (!saudiIdCheck(m)) return m;
+        hit('saudi-id');
+        return placeholder('saudi-id', m);
       }));
   }
 
@@ -291,7 +339,7 @@ function detectors(options, placeholder, hit) {
       // Saudi mobile: +966 / 00966 / 966 / 05… forms, optional grouping.
       out = out.replace(
         /(?:\+966|00966|(?<!\d)966)[\s-]?5\d(?:[\s-]?\d){7}\b|\b05\d(?:[\s-]?\d){7}\b/g,
-        () => { hit('phone'); return placeholder('phone'); },
+        (m) => { hit('phone'); return placeholder('phone', m.replace(/\D/g, '')); },
       );
       // International: leading + and 8–15 digits total (E.164 bounds).
       out = out.replace(
@@ -300,7 +348,7 @@ function detectors(options, placeholder, hit) {
           const digits = m.replace(/\D/g, '');
           if (digits.length < 8 || digits.length > 15) return m;
           hit('phone');
-          return placeholder('phone');
+          return placeholder('phone', digits);
         },
       );
       return out;
@@ -311,11 +359,11 @@ function detectors(options, placeholder, hit) {
     list.push((text) => {
       let out = text.replace(
         /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
-        () => { hit('ip-address'); return placeholder('ip-address'); },
+        (m) => { hit('ip-address'); return placeholder('ip-address', m); },
       );
       out = out.replace(
         /\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b|\b(?:[0-9A-Fa-f]{1,4}:){1,7}:[0-9A-Fa-f]{1,4}\b/g,
-        () => { hit('ip-address'); return placeholder('ip-address'); },
+        (m) => { hit('ip-address'); return placeholder('ip-address', m); },
       );
       return out;
     });
@@ -332,7 +380,7 @@ function detectors(options, placeholder, hit) {
       : custom.pattern.flags + 'g';
     const pattern = new RegExp(custom.pattern.source, flags);
     list.push((text) =>
-      text.replace(pattern, () => { hit(type); return placeholder(type); }));
+      text.replace(pattern, (m) => { hit(type); return placeholder(type, m); }));
   }
 
   return list;
@@ -395,14 +443,14 @@ function redactAny(value, options, placeholder, counter, keyIsSensitive) {
     const out = redactString(value, options, placeholder, counter);
     if (keyIsSensitive && out === value && value.trim() !== '' && !isPlaceholderValue(value)) {
       counter.hit('sensitive-field');
-      return placeholder('sensitive-field');
+      return placeholder('sensitive-field', typeof value === 'string' ? value : JSON.stringify(value));
     }
     return out;
   }
   if (typeof value === 'number' || typeof value === 'boolean') {
     if (keyIsSensitive) {
       counter.hit('sensitive-field');
-      return placeholder('sensitive-field');
+      return placeholder('sensitive-field', typeof value === 'string' ? value : JSON.stringify(value));
     }
     return value;
   }
@@ -412,7 +460,7 @@ function redactAny(value, options, placeholder, counter, keyIsSensitive) {
   if (value && typeof value === 'object') {
     if (keyIsSensitive) {
       counter.hit('sensitive-field');
-      return placeholder('sensitive-field');
+      return placeholder('sensitive-field', typeof value === 'string' ? value : JSON.stringify(value));
     }
     const out = {};
     for (const [key, val] of Object.entries(value)) {
