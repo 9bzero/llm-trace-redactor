@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/9bzero/llm-trace-redactor/issues"
   },
-  "description": "Is this LLM trace safe to share? Zero-dependency, local-first redaction of secrets and PII from traces (JSON, JSONL, text): API keys, bearer tokens, JWTs, emails, Saudi IDs/phones, IBANs, Luhn-checked cards. Reports carry counts and types only, never values.",
+  "description": "Zero-dependency, local-first redaction of secrets and PII from traces (JSON, JSONL, text): API keys, bearer tokens, JWTs, emails, Saudi IDs/phones, IBANs, Luhn-checked cards. Reports carry counts and types only, never values.",
   "engines": {
     "node": ">=18"
   },

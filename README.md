@@ -1,4 +1,4 @@
-# Is this LLM trace safe to share?
+# llm-trace-redactor
 
 [![CI](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/llm-trace-redactor/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/llm-trace-redactor)](https://github.com/9bzero/llm-trace-redactor/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
 
@@ -19,7 +19,7 @@ locally, before you paste a trace into an issue, a PR, or a chat.**
 **[Try it in your browser](https://9bzero.github.io/llm-trace-redactor/)** —
 paste a trace, see the redaction; the library runs in your page.
 
-## 10-second demo
+## Running it
 
 ```bash
 git clone https://github.com/9bzero/llm-trace-redactor.git
@@ -43,7 +43,7 @@ $ node src/cli.js examples/trace.jsonl --ips
 
 All values in `examples/` are fabricated fixtures, not real credentials.
 
-## Evidence, not adjectives
+## Benchmark results
 
 | Check | Published result |
 | --- | ---: |
@@ -56,7 +56,7 @@ All values in `examples/` are fabricated fixtures, not real credentials.
 
 Reproduce it: `node benchmark/run.mjs`. The corpus is synthetic and
 published in [`benchmark/`](benchmark/) — regression evidence, not a
-guarantee about every trace. See [honest limits](#honest-limits).
+guarantee about every trace. See [honest limits](#limitations).
 
 ## What it redacts
 
@@ -158,7 +158,7 @@ reports counts only. Saudi IDs/phones and Arabic-Indic digits are
 first-class. If you need names/addresses or repo-history scanning, use
 the tools above — ideally in addition, not instead.
 
-## FAQ
+## Questions
 
 **Does a clean report mean the trace is safe?** No — it means no known
 pattern matched. Review before sharing, and rotate any credential that
@@ -179,7 +179,7 @@ design. Pair with Presidio if free-text identity matters.
 **Does `--check` print the trace?** No, only the counts-only report,
 so it is safe as a CI gate in public logs.
 
-## Honest limits
+## Limitations
 
 - Pattern-based redaction is a safety net, not a guarantee. A secret in
   an unknown format, split across fields, or encoded (base64 chunks,
